@@ -110,11 +110,12 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           IMAGE="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          LIB_VERSION=$(sed -n 's/^ARG ORCHESTERA_LIB_VERSION=//p' Dockerfile.spark)
           {
             echo '### Published Spark runtime'
             echo
             echo "- Digest: \`${IMAGE}\`"
             echo "- Spark: \`${SPARK_VERSION}\`"
             echo '- Marimo: `0.24.2` (with the AI chat panel: pydantic-ai-slim `2.51.0`, MCP client)'
-            echo '- orchestera-lib: `0.1.0a9`'
+            echo "- orchestera-lib: \`${LIB_VERSION}\`"
           } >> "$GITHUB_STEP_SUMMARY"
