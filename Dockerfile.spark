@@ -20,7 +20,7 @@ ARG OPENAI_VERSION=3.20.0
 ARG GOOGLE_GENAI_VERSION=2.25.0
 # The one place to change the orchestera-lib version. The smoke test and the
 # publish summary read it from here (via the image label).
-ARG ORCHESTERA_LIB_VERSION=0.1.0a9
+ARG ORCHESTERA_LIB_VERSION=0.1.0a10
 # Override only for pre-merge CI validation, e.g. a commit-pinned source
 # archive. Released images must retain the default PyPI package spec.
 ARG ORCHESTERA_LIB_SPEC=orchestera-lib==${ORCHESTERA_LIB_VERSION}
