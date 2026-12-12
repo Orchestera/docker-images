@@ -11,8 +11,11 @@ ghcr.io/orchestera/docker-images/spark@sha256:<published-digest>
 
 The runtime is currently `linux/amd64` only. It contains Apache Spark/PySpark
 3.5.6, Marimo, `orchestera-lib`, S3A dependencies, and PostgreSQL/MySQL JDBC
-drivers. Marimo carries its AI chat panel's dependencies (`marimo[mcp]` and the
-Anthropic/OpenAI/Google clients via `pydantic-ai-slim`); the data plane
+drivers. It also has pandas, pyarrow and numpy at versions PySpark 3.5
+supports (numpy 1.x, pandas 2.x), for `toPandas()`, `createDataFrame(pandas)`,
+pandas UDFs and Marimo's table viewer on Spark DataFrames. Marimo carries its
+AI chat panel's dependencies (`marimo[mcp]` and the Anthropic/OpenAI/Google
+clients via `pydantic-ai-slim`); the data plane
 configures the panel per notebook, with the user's own keys and the
 workspace's Spark History MCP server. The provider SDKs are pinned because
 pydantic-ai-slim leaves them unbounded and anthropic 2.x breaks its Anthropic
@@ -24,7 +27,9 @@ notebook pod command.
 
 Pull requests build and smoke-test the image without publishing it. This lets
 runtime work be validated before merge. The smoke test checks the non-root
-runtime paths, Spark entrypoint, Python packages, and bundled JARs:
+runtime paths, Spark entrypoint, Python packages, and bundled JARs. It also
+runs `scripts/smoke-spark-pandas.py` in a local-mode Spark session: pandas
+round trips with Arrow on and off, pandas UDFs, and Marimo's table viewer:
 
 ```bash
 ./scripts/smoke-spark-runtime.sh orchestera-spark-runtime:ci

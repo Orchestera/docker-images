@@ -18,6 +18,14 @@ ARG PYDANTIC_AI_VERSION=2.51.0
 ARG ANTHROPIC_VERSION=1.9.0
 ARG OPENAI_VERSION=3.20.0
 ARG GOOGLE_GENAI_VERSION=2.25.0
+# PySpark's pandas/Arrow path: DataFrame.toPandas(), createDataFrame(pandas),
+# pandas UDFs, and Marimo's table viewer for Spark DataFrames (narwhals
+# collects them through pyarrow). PySpark 3.5 needs pandas>=1.0.5,
+# pyarrow>=4.0.0 and numpy>=1.15,<2 (its sql extra); it does not support
+# numpy 2 or pandas 3. Executors run pandas UDFs, so they need these too.
+ARG PANDAS_VERSION=2.2.3
+ARG PYARROW_VERSION=17.0.0
+ARG NUMPY_VERSION=1.26.4
 # The one place to change the orchestera-lib version. The smoke test and the
 # publish summary read it from here (via the image label).
 ARG ORCHESTERA_LIB_VERSION=0.1.0a11
@@ -58,11 +66,17 @@ RUN --mount=type=cache,target=/root/.cache/uv \
       "anthropic==${ANTHROPIC_VERSION}" \
       "openai==${OPENAI_VERSION}" \
       "google-genai==${GOOGLE_GENAI_VERSION}" \
+      "pandas==${PANDAS_VERSION}" \
+      "pyarrow==${PYARROW_VERSION}" \
+      "numpy==${NUMPY_VERSION}" \
       "${ORCHESTERA_LIB_SPEC}" && \
     test "$(python -c 'import pyspark; print(pyspark.__version__)')" = "${SPARK_VERSION}" && \
     test "$(python -c 'import marimo; print(marimo.__version__)')" = "${MARIMO_VERSION}" && \
     test "$(python -c 'import orchestera; print(orchestera.__name__)')" = "orchestera" && \
-    python -c 'import mcp, pydantic_ai, anthropic, openai, google.genai'
+    python -c 'import mcp, pydantic_ai, anthropic, openai, google.genai' && \
+    test "$(python -c 'import pandas, pyarrow, numpy; print(pandas.__version__, pyarrow.__version__, numpy.__version__)')" = \
+      "${PANDAS_VERSION} ${PYARROW_VERSION} ${NUMPY_VERSION}" && \
+    python -c 'from pyspark.sql.pandas.utils import require_minimum_pandas_version as p, require_minimum_pyarrow_version as a; p(); a()'
 
 # Both driver and executor have these jars on Spark's standard classpath.
 RUN set -eux; \
@@ -90,6 +104,9 @@ LABEL org.opencontainers.image.title="Orchestera Spark runtime" \
       io.orchestera.spark.version="${SPARK_VERSION}" \
       io.orchestera.marimo.version="${MARIMO_VERSION}" \
       io.orchestera.pydantic-ai.version="${PYDANTIC_AI_VERSION}" \
+      io.orchestera.pandas.version="${PANDAS_VERSION}" \
+      io.orchestera.pyarrow.version="${PYARROW_VERSION}" \
+      io.orchestera.numpy.version="${NUMPY_VERSION}" \
       io.orchestera.lib.version="${ORCHESTERA_LIB_VERSION}"
 
 USER spark
