@@ -5,12 +5,14 @@ on:
     paths:
       - Dockerfile.spark
       - scripts/smoke-spark-runtime.sh
+      - scripts/smoke-spark-pandas.py
       - .github/workflows/publish-spark.yml
   push:
     branches: [main]
     paths:
       - Dockerfile.spark
       - scripts/smoke-spark-runtime.sh
+      - scripts/smoke-spark-pandas.py
       - .github/workflows/publish-spark.yml
   release:
     types: [published]
@@ -111,6 +113,9 @@ jobs:
         run: |
           IMAGE="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
           LIB_VERSION=$(sed -n 's/^ARG ORCHESTERA_LIB_VERSION=//p' Dockerfile.spark)
+          PANDAS_VERSION=$(sed -n 's/^ARG PANDAS_VERSION=//p' Dockerfile.spark)
+          PYARROW_VERSION=$(sed -n 's/^ARG PYARROW_VERSION=//p' Dockerfile.spark)
+          NUMPY_VERSION=$(sed -n 's/^ARG NUMPY_VERSION=//p' Dockerfile.spark)
           {
             echo '### Published Spark runtime'
             echo
@@ -118,4 +123,5 @@ jobs:
             echo "- Spark: \`${SPARK_VERSION}\`"
             echo '- Marimo: `0.24.2` (with the AI chat panel: pydantic-ai-slim `2.51.0`, MCP client)'
             echo "- orchestera-lib: \`${LIB_VERSION}\`"
+            echo "- pandas / pyarrow / numpy: \`${PANDAS_VERSION}\` / \`${PYARROW_VERSION}\` / \`${NUMPY_VERSION}\`"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -4,13 +4,20 @@ set -euo pipefail
 image=${1:?usage: smoke-spark-runtime.sh <image>}
 
 # Dockerfile.spark's ORCHESTERA_LIB_VERSION, recorded as an image label.
-lib_version=$(docker image inspect --format '{{ index .Config.Labels "io.orchestera.lib.version" }}' "${image}")
+label() { docker image inspect --format "{{ index .Config.Labels \"$1\" }}" "${image}"; }
+lib_version=$(label io.orchestera.lib.version)
 test -n "${lib_version}"
+# Dockerfile.spark's pandas, pyarrow and numpy pins, also recorded as labels.
+pandas_version=$(label io.orchestera.pandas.version)
+pyarrow_version=$(label io.orchestera.pyarrow.version)
+numpy_version=$(label io.orchestera.numpy.version)
+test -n "${pandas_version}" && test -n "${pyarrow_version}" && test -n "${numpy_version}"
 
-# This intentionally does not start a Kubernetes cluster or a Spark job. It
-# verifies the immutable runtime contract before the image is published; the
-# data-plane integration test proves the client-mode driver/executor path.
-docker run --rm -e EXPECTED_LIB_VERSION="${lib_version}" --entrypoint /bin/sh "${image}" -ceu '
+# This intentionally does not start a Kubernetes cluster. It verifies the
+# immutable runtime contract before the image is published; the data-plane
+# integration test proves the client-mode driver/executor path.
+docker run --rm -e EXPECTED_LIB_VERSION="${lib_version}" \
+  -e EXPECTED_PANDAS_ARROW_NUMPY="${pandas_version} ${pyarrow_version} ${numpy_version}" --entrypoint /bin/sh "${image}" -ceu '
   test -x /opt/entrypoint.sh
   # Pod Security restricted pins runAsUser 185 (orchestera-lib, sparklith-next).
   test "$(id -u):$(id -g)" = "185:185"
@@ -32,4 +39,11 @@ docker run --rm -e EXPECTED_LIB_VERSION="${lib_version}" --entrypoint /bin/sh "$
   # What pydantic-ai 2.51 does on every Anthropic request; a Union under anthropic 2.x.
   python -c "from anthropic.types.beta import BetaMessageParam; BetaMessageParam(role=\"user\", content=\"x\")"
   spark-submit --version 2>&1 | grep -F "version 3.5.6"
+  # PySpark pandas/Arrow support (Dockerfile.spark PANDAS/PYARROW/NUMPY_VERSION).
+  test "$(python -c "import pandas, pyarrow, numpy; print(pandas.__version__, pyarrow.__version__, numpy.__version__)")" = "$EXPECTED_PANDAS_ARROW_NUMPY"
 '
+
+# A real local-mode Spark session in the image: toPandas() with Arrow on and
+# off, createDataFrame(pandas) both ways, a pandas UDF (the executor's Python
+# worker), and Marimo's table viewer on a Spark DataFrame.
+docker run --rm -i --entrypoint python "${image}" - < "$(dirname "$0")/smoke-spark-pandas.py"
